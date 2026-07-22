@@ -1,5 +1,7 @@
 # sml-tides
 
+[![CI](https://github.com/sjqtentacles/sml-tides/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-tides/actions/workflows/ci.yml)
+
 Zero-dependency Standard ML library for harmonic tidal analysis.
 
 ## Overview
