@@ -72,6 +72,10 @@ struct
       val () = close "no drift over a year" 8760.0 (#1 (List.last year)) 0.0
       val () = checkInt "fine series keeps the sample at toHr"
                  (8760001, List.length (sampled (0.0, 8760.0, 0.001)))
+      val () = checkInt "last sample kept at a large hour count"
+                 (1447, List.length (sampled (1100000.61, 1100024.71, 1.0 / 60.0)))
+      val () = checkInt "last sample kept at a large negative hour count"
+                 (1447, List.length (sampled (~1100024.71, ~1100000.61, 1.0 / 60.0)))
       val () = check "3 * 0.1 does not pass 0.3"
                  (List.all (fn (t, _) => t <= 0.3) (sampled (0.0, 0.3, 0.1)))
 

@@ -36,9 +36,12 @@ struct
         val steps = (toHr - fromHr) / stepHr
         val () = if steps > 2147483646.0
                  then raise Invalid "series: too many samples" else ()
-        (* The slack absorbs rounding in the quotient, so that a range meant to
-           be a whole number of steps keeps its last sample. *)
-        val n = Real.floor (steps + 1E~9 + steps * 1E~15)
+        (* The slack absorbs rounding in the bounds and in the quotient, so that
+           a range meant to be a whole number of steps keeps its last sample,
+           also at large hour counts (hours since 1900 pass a million). *)
+        val slack = 1E~9 + steps * 1E~15
+                    + (Real.abs fromHr + Real.abs toHr) / stepHr * 2.3E~16
+        val n = Real.floor (steps + Real.min (slack, 0.001))
         fun sample i =
           let val t = Real.min (fromHr + Real.fromInt i * stepHr, toHr)
           in (t, height {constituents = constituents, z0 = z0, hours = t}) end
