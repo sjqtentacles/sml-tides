@@ -16,11 +16,16 @@ constituent superposition, generating time series, and detecting tidal extrema
 (* Tidal height at time t hours from reference epoch *)
 val height : {constituents: constituent list, z0: real, hours: real} -> real
 
-(* Generate (time, height) time series *)
+(* Generate (time, height) time series: samples at fromHr + i * stepHr, none
+   later than toHr, [] when fromHr > toHr. Raises Invalid unless stepHr > 0 and
+   all three arguments are finite. *)
+exception Invalid of string
 val series : {constituents: constituent list, z0: real,
               fromHr: real, toHr: real, stepHr: real} -> (real * real) list
 
-(* Find local extrema in a time series *)
+(* Find local extrema in a time series. A run of equal heights is one point,
+   reported at its first sample; a shelf on a rising or falling limb is not an
+   extremum, and the first and last samples are never reported. *)
 val extrema : (real * real) list -> {highs: (real * real) list, lows: (real * real) list}
 ```
 

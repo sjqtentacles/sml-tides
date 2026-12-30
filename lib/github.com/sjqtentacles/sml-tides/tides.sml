@@ -23,32 +23,56 @@ struct
       z0 + List.foldl (fn (c, acc) => acc + contrib c) 0.0 constituents
     end
 
+  exception Invalid of string
+
   fun series {constituents, z0, fromHr, toHr, stepHr} =
-    let
-      fun go t acc =
-        if t > toHr + stepHr * 0.001 then List.rev acc
-        else go (t + stepHr)
-                ((t, height {constituents = constituents, z0 = z0, hours = t}) :: acc)
-    in
-      go fromHr []
-    end
+    if not (Real.isFinite fromHr andalso Real.isFinite toHr
+            andalso Real.isFinite stepHr)
+    then raise Invalid "series: fromHr, toHr and stepHr must be finite"
+    else if stepHr <= 0.0 then raise Invalid "series: stepHr must be positive"
+    else if fromHr > toHr then []
+    else
+      let
+        val steps = (toHr - fromHr) / stepHr
+        val () = if steps > 2147483646.0
+                 then raise Invalid "series: too many samples" else ()
+        (* The slack absorbs rounding in the bounds and in the quotient, so that
+           a range meant to be a whole number of steps keeps its last sample,
+           also at large hour counts (hours since 1900 pass a million). *)
+        val slack = 1E~9 + steps * 1E~15
+                    + (Real.abs fromHr + Real.abs toHr) / stepHr * 2.3E~16
+        val n = Real.floor (steps + Real.min (slack, 0.001))
+        fun sample i =
+          let val t = Real.min (fromHr + Real.fromInt i * stepHr, toHr)
+          in (t, height {constituents = constituents, z0 = z0, hours = t}) end
+        fun go i acc = if i < 0 then acc else go (i - 1) (sample i :: acc)
+      in
+        go n []
+      end
 
   fun extrema (pts : (real * real) list) =
     let
-      fun classify ([] : (real * real) list) acc = acc
-        | classify [_] acc = acc
-        | classify [_, _] acc = acc
-        | classify ((t0, h0) :: (t1, h1) :: (rest as (t2, h2) :: _)) (highs, lows) =
+      (* h0 is the height before the run of equal heights that starts at
+         (t1, h1); `skip` finds the first sample after that run. *)
+      fun go (_, []) acc = acc
+        | go (h0, (t1, h1) :: rest) (highs, lows) =
             let
-              val _ = (t0, t2)
-              val newAcc =
-                if h1 > h0 andalso h1 >= h2 then ((t1, h1) :: highs, lows)
-                else if h1 < h0 andalso h1 <= h2 then (highs, (t1, h1) :: lows)
-                else (highs, lows)
+              fun skip [] = []
+                | skip (all as ((_, h : real) :: more)) =
+                    if Real.== (h, h1) then skip more else all
             in
-              classify ((t1, h1) :: rest) newAcc
+              case skip rest of
+                [] => (highs, lows)
+              | next as ((_, h2) :: _) =>
+                  go (h1, next)
+                    (if h1 > h0 andalso h1 > h2 then ((t1, h1) :: highs, lows)
+                     else if h1 < h0 andalso h1 < h2 then (highs, (t1, h1) :: lows)
+                     else (highs, lows))
             end
-      val (hs, ls) = classify pts ([], [])
+      val (hs, ls) =
+        case pts of
+          [] => ([], [])
+        | (_, h) :: rest => go (h, rest) ([], [])
     in
       {highs = List.rev hs, lows = List.rev ls}
     end
